@@ -1,0 +1,94 @@
+{
+  "name": "Grid WF",
+  "version": "2.0",
+  "author": "Master",
+  "description": "Grid layout watch face",
+  "type": "watchface",
+  "usage": "watchface",
+  "watchface": {
+    "id": "zwgrid01",
+    "buildTarget": [
+      {
+        "variant": "Porvoo",
+        "isDefault": false
+      },
+      {
+        "variant": "Rostock",
+        "isDefault": true
+      },
+      {
+        "variant": "Sapporo",
+        "isDefault": false
+      },
+      {
+        "variant": "Tianjin",
+        "isDefault": false
+      },
+      {
+        "variant": "Ulsan",
+        "isDefault": false
+      },
+      {
+        "variant": "Wismar",
+        "isDefault": false
+      },
+      {
+        "variant": "Xiamen",
+        "isDefault": false
+      },
+      {
+        "variant": "Ylivieska",
+        "isDefault": false
+      },
+      {
+        "variant": "Guiyang",
+        "isDefault": false
+      },
+      {
+        "variant": "Guilin",
+        "isDefault": false
+      },
+      {
+        "variant": "Zhuhai",
+        "isDefault": false
+      },
+      {
+        "variant": "Zhanjiang",
+        "isDefault": false
+      }
+    ]
+  },
+  "modificationTime": 1796067000,
+  "template": [
+    {
+      "name": "wf.html",
+      "displays": [
+        "q",
+        "o",
+        "n"
+      ]
+    },
+    {
+      "name": "wf-lowp.html",
+      "displays": [
+        "q",
+        "o",
+        "n"
+      ]
+    },
+    {
+      "name": "wf-preview.html"
+    }
+  ],
+  "image": [
+    {
+      "name": "pre-q.png",
+      "type": "c64"
+    }
+  ],
+  "complications": [],
+  "defaultTheme": "cyan",
+  "capabilityRequirements": [
+    "feat_zappwf_v1"
+  ]
+}

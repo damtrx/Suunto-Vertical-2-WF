@@ -1,0 +1,46 @@
+<!--
+  Grid WF low power view: date line + solid HH:MM, no seconds.
+  Content drifts a few px every minute (burn-in protection, like Suunto's own faces).
+-->
+<uiView id="wf-lowp" class="t-base" touchEnabled="false" triggerBacklight="false" crownEnabled="false"
+  onLoad="
+    var DAYS = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
+    var MONS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+    function dom(days) {
+      var z = days + 719468;
+      var era = Math.floor(z / 146097);
+      var doe = z - era * 146097;
+      var yoe = Math.floor((doe - Math.floor(doe / 1460) + Math.floor(doe / 36524) - Math.floor(doe / 146096)) / 365);
+      var doy = doe - (365 * yoe + Math.floor(yoe / 4) - Math.floor(yoe / 100));
+      var mp = Math.floor((5 * doy + 2) / 153);
+      var day = doy - Math.floor((153 * mp + 2) / 5) + 1;
+      var mon = mp < 10 ? mp + 3 : mp - 9;
+      return [yoe + era * 400 + (mon <= 2 ? 1 : 0), day, mon];
+    }
+    function aodMove(id, eW, eH, d) {
+      var a = 2 * Math.PI * Math.random();
+      var x = (eW / 2) * Math.cos(a), y = (eH / 2) * Math.sin(a);
+      var len = Math.sqrt(x * x + y * y);
+      var xs = len > d ? x / len : 0, ys = len > d ? y / len : 0;
+      setStyle(id, 'left', d * xs + 'px');
+      setStyle(id, 'top', d * ys + 'px');
+    }
+    function tick(t) {
+      var hm = formatValue(t, 'time HH:mm');
+      setText('#lo1', hm);
+      var days = Math.floor(t / 86400);
+      var d = dom(days);
+      setText('#ldate', DAYS[(days + 4) % 7] + ' ' + MONS[d[2] - 1] + ' ' + d[1]);
+    }
+  "
+  onActivate="
+    $.get('/Dev/Time/LocalTime/Min', function (v) { tick(v); });
+    $.subscribe('/Dev/Time/LocalTime/Min', function (v) { tick(v); aodMove('#aod', 38, 60, 18); });
+  ">
+  <import src="#c-helper-lowp" />
+  <div id="aod" style="top: 0px; left: 0px; width: 100%; height: 100%;">
+    <div id="ldate" class="f-t-l t-color" style="top: 21%; left: 10%; width: 80%; height: 14%; text-align: center;">---</div>
+    <div id="lo1" class="f-d-xxxl" style="top: 38%; left: 0%; width: 100%; height: 31%; text-align: center; color: #FFFFFF;">--:--</div>
+    <:statusIcons style="#positionStyle{top:calc(17% - 50%e);left:calc(50% - 50%e);}" colorStyle="#colorStyle{color:#3CDC5A;}" />
+  </div>
+</uiView>

@@ -1,0 +1,285 @@
+<!--
+  Grid WF v2.0 - full view. Accent colour follows the watch theme (t-color).
+  Top: STEPS / KCAL (tap) with goal arc.
+  Row: RES / LOG (tap) | 3-day date strip / MOON (tap) | degC / BARO / hPa (tap).
+  Clock row: WEEK / SLEEP (tap) | HH:MM | SEC.
+  Bottom: FCST / +3H / +6H (tap) | ALT / SUNRISE / SUNSET (tap) | LO/HI / OUT (tap). Battery pill.
+  Status icon + alarm clock icon top-left, STORM label top-right.
+  Low power: wf-lowp.html. Picker thumbnail: wf-preview.html. main.js picks by viewMode.
+-->
+<uiView id="wf" class="t-base" style="performance:high;postpone-rendering:true;"
+  onLoad="
+    var DAYS = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
+    var V = {};
+    var lastDay = -1;
+    var topMode = 0;
+    var altMode = 0;
+    var tMode = 0;
+    var wMode = 0;
+    var dMode = 0;
+    var cMode = 0;
+    var DS = ['--', '--', '--', '---', '---', '---'];
+    var MOON = ['&#xF275;', '&#xF268;', '&#xF269;', '&#xF270;', '&#xF271;', '&#xF272;', '&#xF273;', '&#xF274;'];
+    var nowT = 0;
+    var WL = ['WEEK', 'SLEEP'];
+    var wkNum = '--';
+    var fMode = 0;
+    var FL = ['FCST', '+3H', '+6H'];
+    var FI = [0, 3, 6];
+    var WX = ['&#xF375;', '&#xF377;', '&#xF381;', '&#xF376;', '&#xF382;', '&#xF380;', '&#xF385;', '&#xF384;', '&#xF378;'];
+    var wxT = [];
+    var hrMode = 0;
+    var res;
+    var rec;
+    var logS;
+    var ALTL = ['ALT', 'SUNRISE', 'SUNSET'];
+    var tLo = 999, tHi = -999;
+    function ok(v) { return v !== undefined && v !== null && !isNaN(v); }
+    function n(k, f) { return ok(V[k]) ? '' + f(V[k]) : '--'; }
+    function r(x) { return Math.round(x); }
+    function p2(x) { return (x < 10 ? '0' : '') + x; }
+    function dom(days) {
+      var z = days + 719468;
+      var era = Math.floor(z / 146097);
+      var doe = z - era * 146097;
+      var yoe = Math.floor((doe - Math.floor(doe / 1460) + Math.floor(doe / 36524) - Math.floor(doe / 146096)) / 365);
+      var doy = doe - (365 * yoe + Math.floor(yoe / 4) - Math.floor(yoe / 100));
+      var mp = Math.floor((5 * doy + 2) / 153);
+      var day = doy - Math.floor((153 * mp + 2) / 5) + 1;
+      var mon = mp < 10 ? mp + 3 : mp - 9;
+      return [yoe + era * 400 + (mon <= 2 ? 1 : 0), day, mon];
+    }
+    function jan1(y) {
+      y -= 1;
+      var era = Math.floor(y / 400);
+      var yoe = y - era * 400;
+      return era * 146097 + yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + 306 - 719468;
+    }
+    function tick(t) {
+      nowT = t;
+      setText('#clk', formatValue(t, 'time HH:mm'));
+      if (dMode === 1) render();
+      var days = Math.floor(t / 86400);
+      if (days === lastDay) return;
+      lastDay = days;
+      DS = [p2(dom(days - 1)[1]), p2(dom(days)[1]), p2(dom(days + 1)[1]), DAYS[(days + 3) % 7], DAYS[(days + 4) % 7], DAYS[(days + 5) % 7]];
+      var thu = days - ((days + 3) % 7) + 3;
+      wkNum = p2(Math.floor((thu - jan1(dom(thu)[0])) / 7) + 1);
+      render();
+    }
+    function render() {
+      if (topMode === 0) {
+        setText('#tl', 'STEPS');
+        setText('#tv', n('steps', r));
+      } else {
+        setText('#tl', 'KCAL');
+        setText('#tv', n('kcal', function (x) { return r(x / 4184); }));
+      }
+      setStyle('#arcS', 'visibility', topMode === 0 ? 'VISIBLE' : 'HIDDEN');
+      setStyle('#arcK', 'visibility', topMode === 0 ? 'HIDDEN' : 'VISIBLE');
+      var ids = ['#dP', '#dT', '#dN', '#nP', '#nT', '#nN'], q;
+      for (q = 0; q < 6; q++) { setText(ids[q], dMode === 0 ? DS[q] : ' '); }
+      if (dMode === 1) {
+        var age = ((nowT - 947182440) / 86400) % 29.530588853;
+        if (age < 0) age += 29.530588853;
+        var lit = Math.round((1 - Math.cos(2 * Math.PI * age / 29.530588853)) * 50);
+        setText('#mi', MOON[Math.floor(age / 29.530588853 * 8 + 0.5) % 8]);
+        setStyle('#mi', 'left', '31%');
+        setText('#mt', lit + '%');
+        setText('#ml', 'MOON');
+      } else { setStyle('#mi', 'left', '-60%'); setText('#mt', ' '); setText('#ml', ' '); }
+      if (cMode === 0) { setText('#temp', n('wtemp', function (x) { return r(x - 273.15); }) + '°C'); setStyle('#trd', 'left', '-60%'); setText('#trl', ' '); setText('#tp', ' '); }
+      else if (cMode === 2) {
+        setText('#temp', ' ');
+        setStyle('#trd', 'left', '-60%');
+        setText('#tp', ok(V.slp) && V.slp > 0 ? '' + Math.round(V.slp > 2000 ? V.slp / 100 : V.slp) : '--');
+        setText('#trl', 'hPa');
+      } else {
+        setText('#tp', ' ');
+        var pt = V.ptr;
+        setText('#temp', ' ');
+        setText('#trd', !ok(pt) ? '&#xF284;' : (pt > 0 ? '&#xF280;' : (pt < 0 ? '&#xF288;' : '&#xF284;')));
+        setStyle('#trd', 'left', '70%');
+        setStyle('#trd', 'color', ok(pt) ? '#FFFFFF' : '#555555');
+        setText('#trl', 'BARO');
+      }
+      setText('#wkl', WL[wMode]);
+      var wv = '--';
+      if (wMode === 1 && ok(V.sleep) && V.sleep > 0) { var mins = Math.round(V.sleep > 1440 ? V.sleep / 60 : V.sleep); wv = Math.floor(mins / 60) + ':' + p2(mins % 60); }
+      setText('#wk', wMode === 0 ? wkNum : ' ');
+      setText('#wk2', wMode === 0 ? ' ' : wv);
+      setText('#fl', FL[fMode]);
+      var wt = wxT[FI[fMode]];
+      var wok = ok(wt) && wt >= 0 && wt < WX.length;
+      setText('#fi', wok ? WX[wt] : WX[3]);
+      setStyle('#fi', 'left', wok ? '13%' : '-60%');
+      setText('#altl', ALTL[altMode]);
+      setText('#alt', altMode === 0 ? n('alt', r) : ' ');
+      if (altMode === 0) { setText('#altt', ' '); }
+      else {
+        var sv = altMode === 1 ? V.rise : V.set;
+        setText('#altt', ok(sv) && sv > 0 ? '' + formatValue(sv, 'time HH:mm') : '--:--');
+      }
+      if (tMode === 0) {
+        setText('#lohil', 'LO/HI');
+        setText('#lohi', (tLo < 999 ? tLo : '--') + '/' + (tHi > -999 ? tHi : '--'));
+      } else {
+        setText('#lohil', 'OUT');
+        setText('#lohi', n('temp', function (x) { return r(x - 273.15); }) + '°C');
+      }
+      setText('#batt', n('batt', r) + '%');
+      var bc = '#3CDC5A', bb = '#0F3A1E';
+      if (ok(V.batt) && V.batt < 20) { bc = '#FF4136'; bb = '#3F1210'; }
+      else if (ok(V.batt) && V.batt < 40) { bc = '#FFD21E'; bb = '#3D3308'; }
+      setStyle('#batt', 'color', bc);
+      setStyle('#battI', 'color', bc);
+      setStyle('#battP', 'background-color', bb);
+      setText('#storm', V.storm ? 'STORM' : ' ');
+    }
+    function toggleTop() { topMode = 1 - topMode; render(); }
+    function pct(v) {
+      if (!ok(v) || v < 0) return undefined;
+      if (v <= 1) v = v * 100;
+      if (v > 100) return undefined;
+      return Math.round(v);
+    }
+    function hrShow() {
+      if (hrMode === 0) {
+        setText('#hrl', 'RES');
+        var p = pct(res);
+        if (!ok(p)) p = pct(rec);
+        setText('#hrv2', ok(p) ? p + '%' : '--');
+      } else {
+        setText('#hrl', 'LOG');
+        if (ok(logS) && logS >= 0) {
+          var m = Math.floor(logS / 60);
+          setText('#hrv2', Math.floor(m / 60) + ':' + p2(m % 60));
+        } else {
+          setText('#hrv2', '--');
+        }
+      }
+    }
+    function toggleHr() { hrMode = 1 - hrMode; hrShow(); }
+    function toggleF() { fMode = (fMode + 1) % 3; render(); }
+    function toggleW() { wMode = (wMode + 1) % 2; render(); }
+    function toggleD() { dMode = 1 - dMode; render(); }
+    function toggleC() { cMode = (cMode + 1) % 3; render(); }
+    function toggleT() { tMode = 1 - tMode; render(); }
+    function toggleAlt() { altMode = (altMode + 1) % 3; render(); }
+    function sub(k, path) {
+      $.get(path, function (v) { V[k] = v; render(); });
+      $.subscribe(path, function (v) { V[k] = v; render(); });
+    }
+    function range(v) {
+      if (!ok(v)) return;
+      var c = Math.round(v - 273.15);
+      if (c < tLo) tLo = c;
+      if (c > tHi) tHi = c;
+      render();
+    }
+    function loadWeather() {
+      var i;
+      tLo = 999; tHi = -999;
+      $.get('/Weather/Current/ValidWeatherData.temp', function (v) { V.temp = v; range(v); render(); });
+      for (i = 0; i < 12; i++) { $.get('/Weather/Future/' + i + '.temp', range); }
+      $.get('/Weather/Future/0.weatherType', function (v) { wxT[0] = v; render(); });
+      $.get('/Weather/Future/3.weatherType', function (v) { wxT[3] = v; render(); });
+      $.get('/Weather/Future/6.weatherType', function (v) { wxT[6] = v; render(); });
+    }
+  "
+  onActivate="
+    var resCb = function (v) { res = (v && typeof v === 'object') ? v.value : v; if (hrMode === 0) hrShow(); };
+    var recCb = function (v) { if (v && typeof v === 'object') { v = v.data ? v.data.recovery : v.recovery; } rec = v; if (hrMode === 0) hrShow(); };
+    var almCb = function (v) { setStyle('#alm', 'left', v ? '31%' : '-60%'); };
+    var logCb = function (v) { logS = (v && typeof v === 'object') ? v.duration : v; if (hrMode === 1) hrShow(); };
+    lastDay = -1;
+    $.get('/Dev/Time/LocalTime/Min', function (v) { tick(v); });
+    $.subscribe('/Dev/Time/LocalTime/Min', function (v) { tick(v); if (v % 3600 < 60) loadWeather(); });
+    sub('steps', '/Activity/ActivityMonitor/StepsCount');
+    sub('kcal', '/Activity/TrainingLab/Daily/ActiveEnergy');
+    sub('alt', '/Fusion/Altitude');
+    sub('slp', '/Fusion/Altitude/SeaLevelPressure');
+    sub('sleep', '/Daily/Sleep/0/Duration');
+    sub('ptr', '/Fusion/Altitude/PressureTrend');
+    sub('wtemp', '/Device/Measurement/Temperature.Measurement');
+    sub('rise', '/Outdoor/Sunrise/Today');
+    sub('set', '/Outdoor/Sunset/Today');
+    sub('batt', '/Device/Power/BatteryLevel');
+    sub('storm', '/Outdoor/StormAlarm/Status');
+    loadWeather();
+    render();
+    hrShow();
+    try { $.get('/Activity/TrainingLab/StressBalance', resCb); $.subscribe('/Activity/TrainingLab/StressBalance', resCb); } catch (e) { }
+    try { $.get('/Hrv/RecoveryData', recCb); $.subscribe('/Hrv/RecoveryData', recCb); } catch (e) { }
+    try { $.get('/Multiple/AlarmClock/Status', almCb); $.subscribe('/Multiple/AlarmClock/Status', almCb); } catch (e) { }
+    try { $.get('/Activity/History/Total/0/Duration', logCb); $.subscribe('/Activity/History/Total/0/Duration', logCb); } catch (e) { }
+  ">
+  <import src="#c-helper" />
+
+  <!-- Top: progress arc (steps or kcal) -->
+  <range id="arcS" ubound="/Settings/User/Target/Steps" input="/Activity/ActivityMonitor/StepsCount" arcStart="0.622" arcStop="0.878" style="top:9px;left:calc(50% - 50%e);custom-in-bounds-color:#19C3D6;custom-outside-range-color:#333333;custom-stroke-width:8px;stroke-linecap:round;width:448px;height:448px;"/>
+  <range id="arcK" ubound="/Settings/User/Target/Energy" input="/Activity/TrainingLab/Daily/ActiveEnergy" arcStart="0.622" arcStop="0.878" style="top:9px;left:calc(50% - 50%e);custom-in-bounds-color:#19C3D6;custom-outside-range-color:#333333;custom-stroke-width:8px;stroke-linecap:round;width:448px;height:448px;visibility:hidden;"/>
+
+  <div id="tl" class="f-t-s t-color" style="top: 6%; left: 25%; width: 50%; height: 10.5%; text-align: center;">STEPS</div>
+  <div id="tv" class="f-d-s" style="top: 13.5%; left: 20%; width: 60%; height: 16.5%; text-align: center; color: #FFFFFF;">--</div>
+  <div style="top: 8%; left: 25%; width: 50%; height: 18%;" onTap="toggleTop();"></div>
+  <div style="top: 26.5%; left: 14%; width: 72%; height: 0.7%; background-color: #7A7A7A;"></div>
+
+  <!-- RES (body resources %) / LOG (logbook hours) | date strip | temperature -->
+  <div id="hrv2" class="f-t-m" style="top: 29%; left: 4%; width: 26%; height: 10%; text-align: center; color: #FFFFFF;">--</div>
+  <div id="hrl" class="f-t-s t-color" style="top: 36.5%; left: 4%; width: 26%; height: 8%; text-align: center;">RES</div>
+  <div style="top: 27%; left: 4%; width: 26%; height: 17%;" onTap="toggleHr();"></div>
+  <div style="top: 28%; left: 30%; width: 0.7%; height: 15%; background-color: #7A7A7A;"></div>
+
+  <div id="dP" class="f-t-m" style="top: 28%; left: 30.5%; width: 13%; height: 13.5%; text-align: center; color: #8A8A8A;">--</div>
+  <div id="nP" class="f-t-s" style="top: 36%; left: 30.5%; width: 13%; height: 11%; text-align: center; color: #8A8A8A;">---</div>
+  <div id="dT" class="f-t-m" style="top: 28%; left: 41.5%; width: 17%; height: 13.5%; text-align: center; color: #FFFFFF;">--</div>
+  <div id="nT" class="f-t-s t-color" style="top: 36%; left: 43.5%; width: 13%; height: 11%; text-align: center;">---</div>
+  <div id="dN" class="f-t-m" style="top: 28%; left: 56.5%; width: 13%; height: 13.5%; text-align: center; color: #8A8A8A;">--</div>
+  <div id="nN" class="f-t-s" style="top: 36%; left: 56.5%; width: 13%; height: 11%; text-align: center; color: #8A8A8A;">---</div>
+  <div id="mi" class="f-ico" style="top: 30%; left: -60%; width: 18%; height: 10%; text-align: center; color: #FFFFFF;">&#xF275;</div>
+  <div id="mt" class="f-t-m" style="top: 28.5%; left: 49%; width: 20%; height: 9%; text-align: center; color: #FFFFFF;">--</div>
+  <div id="ml" class="f-t-s t-color" style="top: 36%; left: 49%; width: 20%; height: 9%; text-align: center;">MOON</div>
+  <div style="top: 27%; left: 30.5%; width: 39%; height: 17%;" onTap="toggleD();"></div>
+
+  <div style="top: 28%; left: 69.6%; width: 0.7%; height: 15%; background-color: #7A7A7A;"></div>
+  <div id="temp" class="f-t-l" style="top: 29%; left: 70%; width: 28%; height: 18%; text-align: center; color: #FFFFFF;">--</div>
+  <div id="trd" class="f-ico" style="top: 28.5%; left: -60%; width: 28%; height: 10%; text-align: center; color: #FFFFFF;">&#xF284;</div>
+  <div id="tp" class="f-t-m" style="top: 29%; left: 70%; width: 28%; height: 10%; text-align: center; color: #FFFFFF;">--</div>
+  <div id="trl" class="f-t-s t-color" style="top: 36.5%; left: 70%; width: 28%; height: 9%; text-align: center;">BARO</div>
+  <div style="top: 27%; left: 70%; width: 28%; height: 17%;" onTap="toggleC();"></div>
+  <div style="top: 44.5%; left: 8%; width: 84%; height: 0.7%; background-color: #7A7A7A;"></div>
+
+  <!-- WEEK | HH:MM | SEC -->
+  <div id="clk" class="f-d-xxl" style="top: 45.4%; left: 18%; width: 64%; height: 30%; text-align: center; color: #FFFFFF;">--:--</div>
+  <div id="wk" class="f-t-l" style="top: 45.5%; left: 2%; width: 17%; height: 18%; text-align: center; color: #FFFFFF;">--</div>
+  <div id="wk2" class="f-t-m" style="top: 48.5%; left: 1%; width: 19%; height: 14%; text-align: center; color: #FFFFFF;">--</div>
+  <div id="wkl" class="f-t-s t-color" style="top: 60%; left: 2%; width: 17%; height: 11%; text-align: center;">WEEK</div>
+  <div style="top: 45%; left: 2%; width: 17%; height: 25%;" onTap="toggleW();"></div>
+  <div class="f-t-l" style="top: 45.5%; left: 81%; width: 17%; height: 18%; text-align: center; color: #FFFFFF;"><eval input="/Dev/Time/LocalTime" outputFormat="time ss" default="--" /></div>
+  <div class="f-t-s t-color" style="top: 60%; left: 81%; width: 17%; height: 11%; text-align: center;">SEC</div>
+
+  <div style="top: 70.5%; left: 10%; width: 80%; height: 0.7%; background-color: #7A7A7A;"></div>
+
+  <!-- FCST | ALT | LO/HI -->
+  <div id="fl" class="f-t-s t-color" style="top: 71%; left: 13%; width: 25%; height: 11%; text-align: center;" onTap="toggleF();">FCST</div>
+  <div id="fi" class="f-ico-l" style="top: 76.5%; left: -60%; width: 25%; height: 12%; text-align: center; color: #FFFFFF;" onTap="toggleF();">&#xF376;</div>
+  <div style="top: 72%; left: 37.8%; width: 0.7%; height: 13%; background-color: #7A7A7A;"></div>
+  <div id="altl" class="f-t-s t-color" style="top: 71%; left: 37.5%; width: 25%; height: 11%; text-align: center;" onTap="toggleAlt();">ALT</div>
+  <div id="alt" class="f-t-l" style="top: 75.5%; left: 37.5%; width: 25%; height: 18%; text-align: center; color: #FFFFFF;" onTap="toggleAlt();">--</div>
+  <div id="altt" class="f-t-m" style="top: 77%; left: 35%; width: 30%; height: 14%; text-align: center; color: #FFFFFF;" onTap="toggleAlt();">--:--</div>
+  <div style="top: 72%; left: 61.8%; width: 0.7%; height: 13%; background-color: #7A7A7A;"></div>
+  <div id="lohil" class="f-t-s t-color" style="top: 71%; left: 62%; width: 25%; height: 11%; text-align: center;" onTap="toggleT();">LO/HI</div>
+  <div id="lohi" class="f-t-m" style="top: 77%; left: 60%; width: 30%; height: 14%; text-align: center; color: #FFFFFF;" onTap="toggleT();">--</div>
+
+  <!-- Battery pill (always green) -->
+  <div id="battP" style="top: 89.5%; left: 34%; width: 32%; height: 7.5%; background-color: #0F3A1E; border-radius: 18px;"></div>
+  <div id="battI" class="f-ico-m" style="top: 89.5%; left: 35.5%; width: 9%; height: 7.5%; text-align: center; color: #3CDC5A;"><:batteryInd /></div>
+  <div id="batt" class="f-t-s" style="top: 89.5%; left: 44%; width: 21%; height: 7.5%; text-align: center; color: #3CDC5A;">--%</div>
+
+  <!-- Status icon top-left (green), storm alarm label top-right -->
+  <!-- alarm set: clock glyph right of the status icon; hidden off-screen when no alarm -->
+  <div id="alm" class="f-ico t-color" style="top: 16.5%; left: -60%; width: 9%; height: 9%; text-align: center;">&#xF231;</div>
+  <:statusIcons style="#positionStyle{top:calc(21% - 50%e);left:calc(25.5% - 50%e);}" colorStyle="#colorStyle{color:#3CDC5A;}" />
+  <div id="storm" class="f-t-s" style="top: 13.5%; left: 66%; width: 22%; height: 11%; text-align: center; color: #FF4136;">STORM</div>
+</uiView>

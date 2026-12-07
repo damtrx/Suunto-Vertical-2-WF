@@ -51,7 +51,7 @@ Also shown: the system status icon (sync, charging, DND...) top left, a clock ic
 
 ## Build and install
 
-1. Open `SuuntoPlus` in VS Code with the SuuntoPlus Editor extension.
+1. Open `C:\GIT\SuuntoPlus` in VS Code with the SuuntoPlus Editor extension.
 2. In **SuuntoPlus Apps**, hover `grid-wf` and click **Build**, then **Deploy to Watch** (watch on USB).
 3. Raise the `version` in `manifest.json` on every deploy, or the watch may keep the old copy.
 4. Syncing the watch with the Suunto app removes side-loaded faces; deploy again afterwards.
