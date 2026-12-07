@@ -51,7 +51,7 @@ Also shown: the system status icon (sync, charging, DND...) top left, a clock ic
 
 ## Build and install
 
-1. Open `C:\GIT\SuuntoPlus` in VS Code with the SuuntoPlus Editor extension.
+1. Open `SuuntoPlus` in VS Code with the SuuntoPlus Editor extension.
 2. In **SuuntoPlus Apps**, hover `grid-wf` and click **Build**, then **Deploy to Watch** (watch on USB).
 3. Raise the `version` in `manifest.json` on every deploy, or the watch may keep the old copy.
 4. Syncing the watch with the Suunto app removes side-loaded faces; deploy again afterwards.
@@ -62,5 +62,3 @@ Note: building watch faces needs a patched Editor (the watchface flag in the ext
 
 - Data: steps `/Activity/ActivityMonitor/StepsCount`, kcal `/Activity/TrainingLab/Daily/ActiveEnergy`, resources `/Activity/TrainingLab/StressBalance`, logbook `/Activity/History/Total/0/Duration`, altitude `/Fusion/Altitude`, pressure `/Fusion/Altitude/SeaLevelPressure`, sleep `/Daily/Sleep/0/Duration`, sunrise/sunset `/Outdoor/Sunrise|Sunset/Today` (formatted with `time HH:mm` so the watch's time zone applies), weather `/Weather/...`, battery `/Device/Power/BatteryLevel`.
 - Unverified paths (RES, LOG, alarm) are subscribed last inside `try {}` so a missing one only blanks its own cell.
-- Only Suunto's `f-*` fonts work on the watch. A Casio/LCD image-font version failed on the watch and was dropped.
-- Old versions and unused images are in `C:\GIT\SuuntoPlus\_unused\grid-wf\`.
